@@ -40,6 +40,7 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/g' android/app/src/main/AndroidManifest.xml
           cat << 'EOF' >> android/app/build.gradle
 
           configurations.all {
@@ -59,4 +60,3 @@ jobs:
         with:
           name: pizza-frenzy-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
