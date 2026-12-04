@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pizza Frenzy</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a0f0a;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff8eb;
+    }
+
+    /* Layar Peringatan Jika HP Masih Portrait */
+    #rotate-notice {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #3b1d12, #160a05);
+      z-index: 9999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+
+    @media (orientation: portrait) {
+      #rotate-notice {
+        display: flex;
+      }
+    }
+
+    .rotate-icon {
+      font-size: 54px;
+      margin-bottom: 12px;
+      animation: tilt 1.8s ease-in-out infinite;
+    }
+
+    @keyframes tilt {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-90deg); }
+    }
+
+    /* Container Utama Game (Widescreen Pizzeria) */
+    #game-wrap {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(28, 12, 6, 0.92) 0%, rgba(45, 20, 10, 0.96) 52%, rgba(24, 11, 6, 1) 100%);
+    }
+
+    /* Top HUD ala Game Klasik PC */
+    .hud-bar {
+      height: 48px;
+      padding: 0 16px;
+      background: linear-gradient(180deg, #5a2412 0%, #361308 100%);
+      border-bottom: 3px solid #d9822b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+      flex-shrink: 0;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-pill {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1.5px solid rgba(255, 204, 128, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .hud-pill.money {
+      color: #7dff9b;
+      border-color: rgba(125, 255, 155, 0.45);
+    }
+
+    .hud-pill.target {
+      color: #ffd369;
+    }
+
+    .hud-pill.timer {
+      color: #ff9e7d;
+    }
+
+    .icon-btn {
+      background: #7a2e16;
+      color: #fff3dc;
+      border: 2px solid #f0a44b;
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.93);
+      background: #9c3d1e;
+    }
+
+    /* Area Utama: Kiri (Pelanggan & Konveyor), Kanan (Meja Pembuatan Pizza) */
+    .main-stage {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 12px;
+      padding: 10px 14px 12px;
+      min-height: 0;
+    }
+
+    /* Panel Kiri: Ruang Tunggu & Konveyor Pesanan */
+    .kitchen-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: rgba(255, 236, 209, 0.05);
+      border: 2px solid rgba(240, 164, 75, 0.28);
+      border-radius: 16px;
+      padding: 10px 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .section-label {
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #f5bd78;
+      font-weight: 800;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .customers-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      flex: 1;
+      align-items: stretch;
+      min-height: 0;
+    }
+
+    .customer-card {
+      background: linear-gradient(180deg, #fff6e5 0%, #f3dfc1 100%);
+      color: #2b1409;
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      border: 3px solid #c88a4b;
+      box-shadow: 0 5px 12px rgba(0,0,0,0.3);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .customer-card:active {
+      transform: scale(0.97);
+    }
+
+    .customer-card.ready-match {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.35), 0 6px 14px rgba(0,0,0,0.35);
+      animation: pulseMatch 1.1s infinite;
+    }
+
+    @keyframes pulseMatch {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .customer-avatar {
+      font-size: 32px;
+      line-height: 1;
+      margin-top: 2px;
+    }
+
+    .customer-name {
+      font-size: 11px;
+      font-weight: 800;
+      color: #6b3416;
+      margin: 2px 0 4px;
+    }
+
+    .order-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: center;
+      min-height: 24px;
+    }
+
+    .order-chip {
+      background: #ffe8c2;
+      border: 1.5px solid #b56c2a;
+      border-radius: 8px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #3d1c0b;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .order-chip.done {
+      background: #bbf7d0;
+      border-color: #16a34a;
+      color: #14532d;
+      text-decoration: line-through;
+    }
+
+    .patience-wrap {
+      width: 100%;
+      height: 7px;
+      background: #e2c7a3;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .patience-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e);
+      transition: width 0.25s linear;
+    }
+
+    /* Ban Konveyor Bawah di Panel Kiri */
+    .conveyor-belt {
+      margin-top: 8px;
+      height: 36px;
+      background: repeating-linear-gradient(
+        90deg,
+        #2a2a2e 0px,
+        #2a2a2e 18px,
+        #3f3f46 18px,
+        #3f3f46 22px
+      );
+      border-radius: 10px;
+      border: 2px solid #52525b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 12px;
+      color: #fde68a;
+      font-weight: 700;
+    }
+
+    /* Panel Kanan: Meja Adonan & Topping */
+    .prep-right {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at top, rgba(255, 196, 112, 0.12), rgba(20, 9, 4, 0.75));
+      border: 2px solid rgba(240, 164, 75, 0.35);
+      border-radius: 16px;
+      padding: 10px 12px;
+      position: relative;
+    }
+
+    .pizza-station {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+    }
+
+    .pizza-board {
+      width: clamp(132px, 24vh, 185px);
+      height: clamp(132px, 24vh, 185px);
+      border-radius: 50%;
+      background: #e6a85c;
+      border: 8px solid #b86b28;
+      box-shadow:
+        inset 0 0 18px rgba(120, 53, 15, 0.35),
+        0 10px 22px rgba(0, 0, 0, 0.55);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .pizza-board:active {
+      transform: scale(0.96);
+    }
+
+    .pizza-sauce {
+      width: 84%;
+      height: 84%;
+      border-radius: 50%;
+      background: radial-gradient(circle, #e03c28 0%, #b82314 100%);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .topping-visual {
+      position: absolute;
+      font-size: 22px;
+      transform: translate(-50%, -50%) scale(0);
+      animation: popTopping 0.22s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,0.45));
+    }
+
+    @keyframes popTopping {
+      0% { transform: translate(-50%, -50%) scale(0.2) rotate(-25deg); }
+      100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+    }
+
+    .pizza-hint {
+      position: relative;
+      z-index: 2;
+      background: rgba(25, 10, 4, 0.72);
+      color: #fff3d6;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* Baris Bahan Topping */
+    .toppings-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .topping-btn {
+      background: linear-gradient(180deg, #ff9f2e 0%, #d96b14 100%);
+      color: #fffaf0;
+      border: 2px solid #ffd28a;
+      border-radius: 12px;
+      padding: 7px 6px;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #8f4207;
+      transition: transform 0.07s ease;
+    }
+
+    .topping-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #8f4207;
+    }
+
+    .topping-btn span.emoji {
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    /* Tombol Aksi Bawah */
+    .actions-row {
+      display: grid;
+      grid-template-columns: 1.4fr 0.8fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .btn-serve {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      color: #ffffff;
+      border: 2px solid #86efac;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #14532d;
+    }
+
+    .btn-serve:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #14532d;
+    }
+
+    .btn-trash {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      color: #ffffff;
+      border: 2px solid #fca5a5;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #7f1d1d;
+    }
+
+    .btn-trash:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #7f1d1d;
+    }
+
+    /* Floating Toast / Feedback */
+    .floating-msg {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 10, 5, 0.92);
+      border: 2px solid #f59e0b;
+      color: #fff7ed;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .floating-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(4px);
+    }
+
+    /* Modal Akhir Hari */
+    #modal-end {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 500;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #modal-end.active {
+      display: flex;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, #471d0e 0%, #260e06 100%);
+      border: 3px solid #f59e0b;
+      border-radius: 18px;
+      padding: 22px 26px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.65);
+    }
+
+    .modal-card h2 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      color: #fde68a;
+    }
+
+    .modal-card p {
+      margin: 6px 0 16px;
+      font-size: 14px;
+      color: #ffedd5;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <!-- Notifikasi jika perangkat masih portrait -->
+  <div id="rotate-notice">
+    <div class="rotate-icon">📱</div>
+    <h2>Putar HP ke Mode Mendatar (Landscape)</h2>
+    <p>Untuk pengalaman bermain Pizza Frenzy seperti di PC, miringkan perangkat kamu secara horizontal.</p>
+  </div>
+
+  <!-- Pesan umpan balik cepat -->
+  <div id="floating-msg" class="floating-msg"></div>
+
+  <div id="game-wrap">
+    <!-- Top Bar HUD -->
+    <header class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-pill">🍕 Hari <span id="day-num">1</span></div>
+        <div class="hud-pill money">💵 $<span id="money-val">0</span></div>
+        <div class="hud-pill target">🎯 Target: $<span id="target-val">35</span></div>
+      </div>
+      <div class="hud-group">
+        <div class="hud-pill timer">⏱️ <span id="time-val">60</span>s</div>
+        <button id="btn-sound" class="icon-btn" type="button">🔊 Suara: ON</button>
+        <button id="btn-restart" class="icon-btn" type="button">🔄 Ulang</button>
+      </div>
+    </header>
+
+    <!-- Area Permainan Utama -->
+    <main class="main-stage">
+      <!-- Kiri: Pelanggan -->
+      <section class="kitchen-left">
+        <div class="section-label">
+          <span>Antrean Pelanggan</span>
+          <span>Tap pelanggan untuk antar pizza</span>
+        </div>
+        <div id="customers-row" class="customers-row"></div>
+        <div class="conveyor-belt">
+          <span>⚙️ KONVEYOR DAPUR AKTIF</span>
+          <span id="served-count">Pesanan Selesai: 0</span>
+        </div>
+      </section>
+
+      <!-- Kanan: Loyang & Topping -->
+      <section class="prep-right">
+        <div class="section-label">
+          <span>Meja Adonan Pizza</span>
+          <span id="current-count">0 / 3 Topping</span>
+        </div>
+
+        <div class="pizza-station">
+          <div id="pizza-board" class="pizza-board" title="Sentuh loyang untuk efek atau antar">
+            <div id="pizza-sauce" class="pizza-sauce">
+              <div id="pizza-hint" class="pizza-hint">Pilih Topping di Bawah</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="toppings-grid">
+          <button class="topping-btn" data-topping="Pepperoni" data-emoji="🍕" type="button">
+            <span class="emoji">🍕</span>
+            <span>Pepperoni</span>
+          </button>
+          <button class="topping-btn" data-topping="Jamur" data-emoji="🍄" type="button">
+            <span class="emoji">🍄</span>
+            <span>Jamur</span>
+          </button>
+          <button class="topping-btn" data-topping="Keju" data-emoji="🧀" type="button">
+            <span class="emoji">🧀</span>
+            <span>Keju</span>
+          </button>
+          <button class="topping-btn" data-topping="Paprika" data-emoji="🫑" type="button">
+            <span class="emoji">🫑</span>
+            <span>Paprika</span>
+          </button>
+        </div>
+
+        <div class="actions-row">
+          <button id="btn-auto-serve" class="btn-serve" type="button">✅ Antar ke Pelanggan Cocok</button>
+          <button id="btn-trash" class="btn-trash" type="button">🗑️ Buang</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Akhir Hari -->
+  <div id="modal-end">
+    <div class="modal-card">
+      <h2 id="end-title">Hari Selesai!</h2>
+      <p id="end-desc"></p>
+      <button id="btn-next-day" class="btn-serve" style="width:100%;" type="button">Lanjut</button>
+    </div>
+  </div>
+
+  <script>
+    // --- Web Audio API Synthesizer (Tanpa File Eksternal) ---
+    const SoundFX = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function ensureCtx() {
+        if (!enabled) return null;
+        if (!ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) ctx = new AudioContext();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function tone(freq, duration, type = 'sine', gainPeak = 0.14, delay = 0) {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      return {
+        toggle() {
+          enabled = !enabled;
+          if (enabled) this.pop();
+          return enabled;
+        },
+        isEnabled() {
+          return enabled;
+        },
+        pop() {
+          tone(520, 0.08, 'triangle', 0.16);
+        },
+        doughTap() {
+          tone(210, 0.09, 'sine', 0.15);
+        },
+        cash() {
+          tone(660, 0.1, 'triangle', 0.16, 0);
+          tone(880, 0.16, 'triangle', 0.18, 0.08);
+        },
+        wrong() {
+          tone(220, 0.14, 'sawtooth', 0.12, 0);
+          tone(165, 0.2, 'sawtooth', 0.12, 0.11);
+        },
+        trash() {
+          tone(280, 0.12, 'sine', 0.12, 0);
+          tone(140, 0.16, 'sine', 0.12, 0.07);
+        }
+      };
+    })();
+
+    // --- Konfigurasi Game ---
+    const TOPPINGS = [
+      { name: 'Pepperoni', emoji: '🍕', price: 8 },
+      { name: 'Jamur', emoji: '🍄', price: 7 },
+      { name: 'Keju', emoji: '🧀', price: 6 },
+      { name: 'Paprika', emoji: '🫑', price: 7 }
+    ];
+
+    const AVATARS = ['🧑🏻‍🍳', '👩🏼', '🧔🏽', '👵🏻', '🧑🏾‍🦱', '👩🏻‍🎤'];
+    const NAMES = ['Budi', 'Sari', 'Raka', 'Tante Nia', 'Dito', 'Maya'];
+
+    const state = {
+      day: 1,
+      money: 0,
+      target: 35,
+      timeLeft: 60,
+      servedCount: 0,
+      currentToppings: [], // array of { name, emoji }
+      customers: [],
+      running: true,
+      nextCustomerId: 1
+    };
+
+    const els = {
+      dayNum: document.getElementById('day-num'),
+      moneyVal: document.getElementById('money-val'),
+      targetVal: document.getElementById('target-val'),
+      timeVal: document.getElementById('time-val'),
+      servedCount: document.getElementById('served-count'),
+      currentCount: document.getElementById('current-count'),
+      customersRow: document.getElementById('customers-row'),
+      pizzaBoard: document.getElementById('pizza-board'),
+      pizzaSauce: document.getElementById('pizza-sauce'),
+      pizzaHint: document.getElementById('pizza-hint'),
+      floatingMsg: document.getElementById('floating-msg'),
+      btnSound: document.getElementById('btn-sound'),
+      btnRestart: document.getElementById('btn-restart'),
+      btnAutoServe: document.getElementById('btn-auto-serve'),
+      btnTrash: document.getElementById('btn-trash'),
+      modalEnd: document.getElementById('modal-end'),
+      endTitle: document.getElementById('end-title'),
+      endDesc: document.getElementById('end-desc'),
+      btnNextDay: document.getElementById('btn-next-day')
+    };
+
+    let msgTimeout = null;
+    function showToast(text) {
+      els.floatingMsg.textContent = text;
+      els.floatingMsg.classList.add('show');
+      clearTimeout(msgTimeout);
+      msgTimeout = setTimeout(() => els.floatingMsg.classList.remove('show'), 1400);
+    }
+
+    function vibrate(ms = 12) {
+      if (navigator.vibrate && SoundFX.isEnabled()) {
+        navigator.vibrate(ms);
+      }
+    }
+
+    function createCustomer() {
+      const count = Math.min(3, 2 + Math.floor(Math.random() * 2));
+      const order = [];
+      for (let i = 0; i < count; i++) {
+        const t = TOPPINGS[Math.floor(Math.random() * TOPPINGS.length)];
+        order.push(t.name);
+      }
+      const maxPatience = Math.max(22, 34 - (state.day - 1) * 2);
+      return {
+        id: state.nextCustomerId++,
+        name: NAMES[Math.floor(Math.random() * NAMES.length)],
+        avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
+        order,
+        patience: maxPatience,
+        maxPatience
+      };
+    }
+
+    function isExactMatch(orderArr, currentArr) {
+      if (orderArr.length !== currentArr.length) return false;
+      const a = [...orderArr].sort();
+      const b = currentArr.map(x => x.name).sort();
+      return a.every((val, idx) => val === b[idx]);
+    }
+
+    function addTopping(name, emoji) {
+      if (!state.running) return;
+      if (state.currentToppings.length >= 3) {
+        SoundFX.wrong();
+        showToast('Maksimal 3 topping di satu loyang!');
+        return;
+      }
+      state.currentToppings.push({ name, emoji });
+      SoundFX.pop();
+      vibrate(10);
+
+      // Posisi acak di dalam lingkaran saus
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 14 + Math.random() * 24; // persen dari pusat
+      const x = 50 + Math.cos(angle) * radius;
+      const y = 50 + Math.sin(angle) * radius;
+
+      const el = document.createElement('div');
+      el.className = 'topping-visual';
+      el.textContent = emoji;
+      el.style.left = x + '%';
+      el.style.top = y + '%';
+      els.pizzaSauce.appendChild(el);
+
+      renderPizzaMeta();
+      renderCustomers();
+    }
+
+    function clearPizza(playSound = true) {
+      state.currentToppings = [];
+      els.pizzaSauce.querySelectorAll('.topping-visual').forEach(n => n.remove());
+      if (playSound) {
+        SoundFX.trash();
+        vibrate(14);
+        showToast('Adonan dibuang');
+      }
+      renderPizzaMeta();
+      renderCustomers();
+    }
+
+    function serveToCustomer(customerIndex) {
+      if (!state.running) return;
+      const cust = state.customers[customerIndex];
+      if (!cust) return;
+
+      if (state.currentToppings.length === 0) {
+        SoundFX.wrong();
+        showToast('Tambahkan topping dulu sebelum mengantar!');
+        return;
+      }
+
+      if (isExactMatch(cust.order, state.currentToppings)) {
+        const basePay = state.currentToppings.reduce((sum, item) => {
+          const found = TOPPINGS.find(t => t.name === item.name);
+          return sum + (found ? found.price : 6);
+        }, 0);
+        const tip = cust.patience > cust.maxPatience * 0.5 ? 4 : 1;
+        const earned = basePay + tip;
+
+        state.money += earned;
+        state.servedCount += 1;
+        SoundFX.cash();
+        vibrate([12, 25, 12]);
+        showToast(`+${earned}$ dari ${cust.name} (termasuk tip $${tip})!`);
+
+        clearPizza(false);
+        state.customers[customerIndex] = createCustomer();
+        renderHUD();
+        renderCustomers();
+      } else {
+        SoundFX.wrong();
+        vibrate(25);
+        showToast(`Pesanan ${cust.name} berbeda! Cek topping-nya.`);
+      }
+    }
+
+    function autoServe() {
+      const idx = state.customers.findIndex(c => isExactMatch(c.order, state.currentToppings));
+      if (idx !== -1) {
+        serveToCustomer(idx);
+      } else {
+        SoundFX.wrong();
+        showToast('Belum ada pelanggan yang cocok dengan topping ini!');
+      }
+    }
+
+    function renderHUD() {
+      els.dayNum.textContent = state.day;
+      els.moneyVal.textContent = state.money;
+      els.targetVal.textContent = state.target;
+      els.timeVal.textContent = state.timeLeft;
+      els.servedCount.textContent = `Pesanan Selesai: ${state.servedCount}`;
+    }
+
+    function renderPizzaMeta() {
+      els.currentCount.textContent = `${state.currentToppings.length} / 3 Topping`;
+      if (state.currentToppings.length === 0) {
+        els.pizzaHint.textContent = 'Pilih Topping di Bawah';
+      } else {
+        els.pizzaHint.textContent = state.currentToppings.map(t => t.name).join(' + ');
+      }
+    }
+
+    function renderCustomers() {
+      els.customersRow.innerHTML = '';
+      state.customers.forEach((cust, index) => {
+        const matched = isExactMatch(cust.order, state.currentToppings);
+        const pct = Math.max(0, (cust.patience / cust.maxPatience) * 100);
+
+        const card = document.createElement('div');
+        card.className = 'customer-card' + (matched ? ' ready-match' : '');
+        card.addEventListener('click', () => serveToCustomer(index));
+
+        const chipsHtml = cust.order.map(itemName => {
+          const info = TOPPINGS.find(t => t.name === itemName);
+          const emoji = info ? info.emoji : '🍕';
+          return `<span class="order-chip">${emoji} ${itemName}</span>`;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="customer-avatar">${cust.avatar}</div>
+          <div class="customer-name">${cust.name}${matched ? ' ✨' : ''}</div>
+          <div class="order-chips">${chipsHtml}</div>
+          <div class="patience-wrap">
+            <div class="patience-bar" style="width:${pct}%"></div>
+          </div>
+        `;
+        els.customersRow.appendChild(card);
+      });
+    }
+
+    function endDay() {
+      state.running = false;
+      els.modalEnd.classList.add('active');
+      const passed = state.money >= state.target;
+      if (passed) {
+        SoundFX.cash();
+        els.endTitle.textContent = `🎉 Target Hari ${state.day} Tercapai!`;
+        els.endDesc.textContent = `Pendapatan kamu $${state.money} (Target $${state.target}). Siap buka pizzeria hari berikutnya?`;
+        els.btnNextDay.textContent = `Mulai Hari ${state.day + 1}`;
+        els.btnNextDay.onclick = () => {
+          state.day += 1;
+          state.target += 20;
+          state.timeLeft = 60;
+          state.running = true;
+          clearPizza(false);
+          state.customers = [createCustomer(), createCustomer(), createCustomer()];
+          els.modalEnd.classList.remove('active');
+          renderHUD();
+          renderCustomers();
+        };
+      } else {
+        SoundFX.wrong();
+        els.endTitle.textContent = `⏰ Waktu Habis (Hari ${state.day})`;
+        els.endDesc.textContent = `Pendapatan kamu baru $${state.money} dari target $${state.target}. Coba lagi hari ini!`;
+        els.btnNextDay.textContent = 'Coba Ulang Hari Ini';
+        els.btnNextDay.onclick = () => {
+          state.money = Math.max(0, state.money - 10);
+          state.timeLeft = 60;
+          state.running = true;
+          clearPizza(false);
+          state.customers = [createCustomer(), createCustomer(), createCustomer()];
+          els.modalEnd.classList.remove('active');
+          renderHUD();
+          renderCustomers();
+        };
+      }
+    }
+
+    function resetGame() {
+      state.day = 1;
+      state.money = 0;
+      state.target = 35;
+      state.timeLeft = 60;
+      state.servedCount = 0;
+      state.running = true;
+      els.modalEnd.classList.remove('active');
+      clearPizza(false);
+      state.customers = [createCustomer(), createCustomer(), createCustomer()];
+      renderHUD();
+      renderPizzaMeta();
+      renderCustomers();
+      showToast('Game dimulai ulang!');
+    }
+
+    // --- Event Listeners ---
+    document.querySelectorAll('.topping-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        addTopping(btn.dataset.topping, btn.dataset.emoji);
+      });
+    });
+
+    els.pizzaBoard.addEventListener('click', () => {
+      if (!state.running) return;
+      SoundFX.doughTap();
+      vibrate(8);
+      if (state.currentToppings.length > 0) {
+        autoServe();
+      } else {
+        showToast('Ketuk bahan topping di bawah untuk menghias pizza');
+      }
+    });
+
+    els.btnAutoServe.addEventListener('click', autoServe);
+    els.btnTrash.addEventListener('click', () => clearPizza(true));
+
+    els.btnSound.addEventListener('click', () => {
+      const on = SoundFX.toggle();
+      els.btnSound.textContent = on ? '🔊 Suara: ON' : '🔇 Suara: OFF';
+    });
+
+    els.btnRestart.addEventListener('click', resetGame);
+
+    // Loop Waktu & Kesabaran Pelanggan
+    setInterval(() => {
+      if (!state.running) return;
+
+      state.timeLeft -= 1;
+      state.customers.forEach((c, idx) => {
+        c.patience -= 1;
+        if (c.patience <= 0) {
+          SoundFX.wrong();
+          showToast(`${c.name} pergi karena terlalu lama menunggu!`);
+          state.customers[idx] = createCustomer();
+        }
+      });
+
+      renderHUD();
+      renderCustomers();
+
+      if (state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        renderHUD();
+        endDay();
+      }
+    }, 1000);
+
+    // Inisialisasi Awal
+    state.customers = [createCustomer(), createCustomer(), createCustomer()];
+    renderHUD();
+    renderPizzaMeta();
+    renderCustomers();
+  </script>
+</body>
+</html>
